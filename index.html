@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Agent Token Cost Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0f11;
+    --surface: #16181c;
+    --surface2: #1e2026;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #f0f0f2;
+    --text2: #8a8f9c;
+    --text3: #555a66;
+    --accent: #4f7cff;
+    --accent2: #7c5cfc;
+    --green: #22c98a;
+    --amber: #f5a623;
+    --red: #ff5f5f;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 58px;
+    position: sticky;
+    top: 0;
+    background: rgba(14,15,17,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  .logo {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .badge {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background: rgba(79,124,255,0.12);
+    color: var(--accent);
+    border: 1px solid rgba(79,124,255,0.25);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ── Hero ── */
+  .hero {
+    padding: 3.5rem 2rem 2.5rem;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  .hero h1 {
+    font-size: clamp(26px, 4vw, 40px);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.75rem;
+  }
+  .hero h1 span { color: var(--accent); }
+  .hero p {
+    font-size: 15px;
+    color: var(--text2);
+    max-width: 560px;
+    font-weight: 300;
+  }
+
+  /* ── Main layout ── */
+  main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 2rem 4rem;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 1.25rem;
+  }
+
+  /* ── Form elements ── */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--text2); font-weight: 400; }
+  .field .hint { font-size: 11px; color: var(--text3); }
+
+  input[type=number], input[type=text], select {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type=number]:focus, input[type=text]:focus, select:focus {
+    border-color: var(--accent);
+  }
+  select option { background: #1e2026; }
+  select optgroup { color: var(--text3); font-size: 11px; }
+
+  /* ── Checkbox toggle ── */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--text2);
+    cursor: pointer;
+    margin-top: 14px;
+    user-select: none;
+  }
+  .toggle-row input[type=checkbox] {
+    width: 16px; height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  /* ── Agent table ── */
+  .agent-header, .agent-row {
+    display: grid;
+    grid-template-columns: 1.8fr 1.5fr 0.9fr 0.9fr 1.2fr 28px;
+    gap: 8px;
+    align-items: center;
+  }
+  .agent-header {
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+  .agent-header span { font-size: 11px; color: var(--text3); font-family: 'DM Mono', monospace; }
+  .agent-row { padding: 7px 0; border-bottom: 1px solid var(--border); }
+  .agent-row:last-child { border-bottom: none; }
+  .agent-row input, .agent-row select { font-size: 12px; padding: 6px 8px; }
+
+  .btn-remove {
+    background: none;
+    border: none;
+    color: var(--text3);
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    padding: 0;
+    transition: color 0.15s;
+  }
+  .btn-remove:hover { color: var(--red); }
+
+  .btn-add {
+    margin-top: 12px;
+    background: none;
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    border-radius: var(--radius-sm);
+    padding: 7px 16px;
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .btn-add:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1.5rem;
+  }
+  .tab {
+    background: none;
+    border: none;
+    color: var(--text3);
+    padding: 10px 20px;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.15s;
+  }
+  .tab:hover { color: var(--text2); }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 500; }
+
+  /* ── Metric cards ── */
+  .metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 1.25rem; }
+  .metric {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+  }
+  .metric-label { font-size: 11px; color: var(--text3); margin-bottom: 6px; font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.06em; }
+  .metric-value { font-size: 24px; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+  /* ── Breakdown list ── */
+  .breakdown-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .breakdown-row:last-child { border-bottom: none; }
+  .breakdown-name { color: var(--text2); }
+  .breakdown-model { font-size: 11px; color: var(--text3); font-family: 'DM Mono', monospace; margin-left: 6px; }
+  .breakdown-val { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+
+  /* ── Scenarios ── */
+  .scenarios { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 1rem; }
+  .scenario {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    text-align: center;
+  }
+  .scenario-label { font-size: 11px; color: var(--text3); margin-bottom: 6px; }
+  .scenario-val { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .s-low { color: var(--green); }
+  .s-base { color: var(--text); }
+  .s-high { color: var(--red); }
+
+  /* ── OSS section ── */
+  .info-box {
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    font-size: 13px;
+    margin-bottom: 1.25rem;
+    line-height: 1.5;
+  }
+  .info-box.blue { background: rgba(79,124,255,0.08); border: 1px solid rgba(79,124,255,0.2); color: #8aabff; }
+  .info-box.amber { background: rgba(245,166,35,0.08); border: 1px solid rgba(245,166,35,0.2); color: #f5c66a; }
+
+  .oss-notes {
+    font-size: 12px;
+    color: var(--text3);
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    margin-top: 4px;
+    line-height: 1.6;
+  }
+
+  /* ── Compare bars ── */
+  .compare-item { margin-bottom: 14px; }
+  .compare-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 13px;
+  }
+  .compare-name { color: var(--text2); display: flex; align-items: center; gap: 7px; }
+  .compare-cost { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .bar-track {
+    height: 5px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+
+  .tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.02em;
+  }
+  .tag-green { background: rgba(34,201,138,0.12); color: var(--green); border: 1px solid rgba(34,201,138,0.2); }
+  .tag-blue  { background: rgba(79,124,255,0.12); color: #8aabff; border: 1px solid rgba(79,124,255,0.2); }
+  .tag-amber { background: rgba(245,166,35,0.1); color: var(--amber); border: 1px solid rgba(245,166,35,0.2); }
+
+  .breakeven-box {
+    background: var(--surface2);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    font-size: 13px;
+    color: var(--text2);
+    margin-top: 1.25rem;
+    line-height: 1.6;
+    border: 1px solid var(--border);
+  }
+  .breakeven-box strong { color: var(--text); }
+
+  /* ── Warning ── */
+  .warn-box {
+    background: rgba(245,166,35,0.07);
+    border: 1px solid rgba(245,166,35,0.2);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #f5c66a;
+    margin-bottom: 14px;
+    display: none;
+  }
+
+  /* ── Footer ── */
+  footer {
+    border-top: 1px solid var(--border);
+    text-align: center;
+    padding: 2rem;
+    font-size: 12px;
+    color: var(--text3);
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 640px) {
+    .grid2, .grid3, .metrics, .scenarios { grid-template-columns: 1fr; }
+    .agent-header, .agent-row { grid-template-columns: 1fr 1fr; }
+    .agent-header span:nth-child(n+3),
+    .agent-row *:nth-child(n+3) { display: none; }
+    header { padding: 0 1rem; }
+    main, .hero { padding-left: 1rem; padding-right: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-dot"></span>
+    token-calc
+  </div>
+  <span class="badge">v2.0 · Multi-Agent</span>
+</header>
+
+<div class="hero">
+  <h1>Multi-Agent<br><span>Token Cost</span> Calculator</h1>
+  <p>Estimate annual AI infrastructure costs across agent pipelines, model tiers, and hosting strategies — before you build.</p>
+</div>
+
+<main>
+
+  <!-- Usage params -->
+  <div class="card">
+    <p class="card-title">Usage parameters</p>
+    <div class="grid2">
+      <div class="field">
+        <label>Workflows triggered per day</label>
+        <input type="number" id="runs-per-day" value="1000" min="1" oninput="calc()">
+        <span class="hint">Across all users / departments</span>
+      </div>
+      <div class="field">
+        <label>Working days per year</label>
+        <input type="number" id="working-days" value="250" min="1" max="365" oninput="calc()">
+      </div>
+      <div class="field">
+        <label>Avg tool calls per agent</label>
+        <input type="number" id="tool-calls" value="2" min="0" oninput="calc()">
+        <span class="hint">DB lookups, API hits, searches</span>
+      </div>
+      <div class="field">
+        <label>Tokens per tool result</label>
+        <input type="number" id="tool-tokens" value="1000" min="0" oninput="calc()">
+        <span class="hint">Injected back into context</span>
+      </div>
+    </div>
+    <label class="toggle-row">
+      <input type="checkbox" id="cache-on" onchange="calc()">
+      Apply prompt caching — saves ~40% on system prompt tokens at enterprise volume
+    </label>
+  </div>
+
+  <!-- Agent pipeline -->
+  <div class="card">
+    <p class="card-title">Agent pipeline</p>
+    <div class="agent-header">
+      <span>Agent name</span>
+      <span>Model</span>
+      <span>Input tk</span>
+      <span>Output tk</span>
+      <span>Context pass-through</span>
+      <span></span>
+    </div>
+    <div id="agent-list"></div>
+    <button class="btn-add" onclick="addAgent()">+ Add agent</button>
+  </div>
+
+  <!-- Warning -->
+  <div id="warn-box" class="warn-box">
+    ⚠ Large context detected on one or more agents (&gt;20k tokens). Consider summarizing outputs before passing between agents to cut costs significantly.
+  </div>
+
+  <!-- Results -->
+  <div class="card">
+    <p class="card-title">Cost results</p>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('api',this)">API models</button>
+      <button class="tab" onclick="switchTab('oss',this)">Open-source / Llama</button>
+      <button class="tab" onclick="switchTab('compare',this)">Side-by-side</button>
+    </div>
+
+    <!-- API tab -->
+    <div id="tab-api">
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">Per workflow run</div>
+          <div class="metric-value" id="cost-per-run">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Daily cost</div>
+          <div class="metric-value" id="cost-daily">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Annual cost</div>
+          <div class="metric-value" id="cost-annual">—</div>
+          <div class="metric-sub" id="cost-sub"></div>
+        </div>
+      </div>
+      <div id="breakdown-list" style="margin-bottom:1.25rem;"></div>
+      <p style="font-size:12px;color:var(--text3);margin-bottom:8px;font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:0.06em;">Adoption scenarios</p>
+      <div class="scenarios">
+        <div class="scenario"><div class="scenario-label">Conservative (10%)</div><div class="scenario-val s-low" id="s-low">—</div></div>
+        <div class="scenario"><div class="scenario-label">Base case</div><div class="scenario-val s-base" id="s-base">—</div></div>
+        <div class="scenario"><div class="scenario-label">Viral adoption (3×)</div><div class="scenario-val s-high" id="s-high">—</div></div>
+      </div>
+    </div>
+
+    <!-- OSS tab -->
+    <div id="tab-oss" style="display:none;">
+      <div class="info-box blue">
+        Open-source models shift cost from <strong>per-token billing</strong> to <strong>infrastructure capacity</strong>. You pay for GPUs whether busy or idle — utilization rate is the critical variable.
+      </div>
+      <div class="grid2" style="margin-bottom:12px;">
+        <div class="field">
+          <label>Llama model size</label>
+          <select id="llama-size" onchange="calc()">
+            <option value="8b">Llama 3.1 8B — 1× A100 80GB</option>
+            <option value="70b" selected>Llama 3.1 70B — 4× A100 80GB</option>
+            <option value="405b">Llama 3.1 405B — 8× H100 80GB</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Hosting model</label>
+          <select id="host-model" onchange="calc()">
+            <option value="cloud">Cloud GPU rental (AWS / Azure / GCP)</option>
+            <option value="managed">Managed inference (Together AI / Fireworks)</option>
+            <option value="onprem">On-premises owned hardware</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>GPU utilization rate (%)</label>
+          <input type="number" id="gpu-util" value="60" min="5" max="100" oninput="calc()">
+          <span class="hint">Enterprise average 40–70%. Higher = lower effective token cost.</span>
+        </div>
+        <div class="field">
+          <label>Instances / replicas</label>
+          <input type="number" id="gpu-instances" value="2" min="1" oninput="calc()">
+          <span class="hint">For redundancy and load balancing</span>
+        </div>
+      </div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">GPU cost / hour</div>
+          <div class="metric-value" id="oss-gpu-cost">—</div>
+          <div class="metric-sub" id="oss-gpu-label"></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Infra cost / year</div>
+          <div class="metric-value" id="oss-infra-annual">—</div>
+          <div class="metric-sub">compute + hosting only</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Effective per 1M tokens</div>
+          <div class="metric-value" id="oss-per-token">—</div>
+          <div class="metric-sub" id="oss-per-token-sub"></div>
+        </div>
+      </div>
+      <div class="oss-notes" id="oss-notes"></div>
+    </div>
+
+    <!-- Compare tab -->
+    <div id="tab-compare" style="display:none;">
+      <p style="font-size:13px;color:var(--text2);margin-bottom:1.25rem;">Annual cost at your current volume, across all model strategies.</p>
+      <div id="compare-list"></div>
+      <div class="breakeven-box" id="breakeven-note"></div>
+    </div>
+
+  </div>
+
+</main>
+
+<footer>
+  Built for enterprise CIO planning · Pricing estimates based on published API rates (May 2025) · Actual costs may vary
+</footer>
+
+<script>
+const MODELS = {
+  'claude-opus':     { label:'Claude Opus 4',        vendor:'Anthropic', in:15,     out:75   },
+  'claude-sonnet':   { label:'Claude Sonnet 4.6',    vendor:'Anthropic', in:3,      out:15   },
+  'claude-haiku':    { label:'Claude Haiku 4.5',     vendor:'Anthropic', in:0.8,    out:4    },
+  'gpt4o':           { label:'GPT-4o',               vendor:'OpenAI',    in:5,      out:15   },
+  'gpt4o-mini':      { label:'GPT-4o mini',          vendor:'OpenAI',    in:0.15,   out:0.6  },
+  'gemini-pro':      { label:'Gemini 2.5 Pro',       vendor:'Google',    in:1.25,   out:10   },
+  'gemini-flash':    { label:'Gemini 2.5 Flash',     vendor:'Google',    in:0.15,   out:0.6  },
+  'gemini-flash-8b': { label:'Gemini 1.5 Flash-8B',  vendor:'Google',    in:0.0375, out:0.15 },
+};
+
+const LLAMA = {
+  '8b':   { gpus:1, gpuType:'A100 80GB', cloudHr:3.20,  managedPer1M:0.18, onpremHr:1.50, tpm:15000 },
+  '70b':  { gpus:4, gpuType:'A100 80GB', cloudHr:12.80, managedPer1M:0.90, onpremHr:5.50, tpm:6000  },
+  '405b': { gpus:8, gpuType:'H100 80GB', cloudHr:32.00, managedPer1M:3.50, onpremHr:14.0, tpm:2500  },
+};
+
+let agents = [
+  { name:'Orchestrator',   model:'claude-sonnet', input:4000, output:800,  passthrough:false },
+  { name:'Research agent', model:'gemini-flash',  input:8000, output:1200, passthrough:true  },
+  { name:'Analysis agent', model:'claude-sonnet', input:6000, output:2000, passthrough:false },
+  { name:'Formatter agent',model:'claude-haiku',  input:3000, output:600,  passthrough:false },
+];
+
+function modelOpts(sel) {
+  const g = {Anthropic:[],OpenAI:[],Google:[]};
+  Object.entries(MODELS).forEach(([k,v]) => g[v.vendor].push([k,v.label]));
+  return Object.entries(g).map(([vendor,opts]) =>
+    `<optgroup label="${vendor}">${opts.map(([k,l]) =>
+      `<option value="${k}"${k===sel?' selected':''}>${l}</option>`).join('')}</optgroup>`).join('');
+}
+
+function renderAgents() {
+  document.getElementById('agent-list').innerHTML = agents.map((a,i) => `
+    <div class="agent-row">
+      <input type="text" value="${a.name}" oninput="agents[${i}].name=this.value">
+      <select onchange="agents[${i}].model=this.value;calc()">${modelOpts(a.model)}</select>
+      <input type="number" value="${a.input}" min="100" step="500" oninput="agents[${i}].input=+this.value;calc()">
+      <input type="number" value="${a.output}" min="50" step="100" oninput="agents[${i}].output=+this.value;calc()">
+      <select onchange="agents[${i}].passthrough=this.value==='yes';calc()">
+        <option value="no">No pass-through</option>
+        <option value="yes"${a.passthrough?' selected':''}>Pass forward</option>
+      </select>
+      ${agents.length>1?`<button class="btn-remove" onclick="removeAgent(${i})" aria-label="Remove">×</button>`:'<span></span>'}
+    </div>`).join('');
+}
+
+function addAgent() {
+  agents.push({name:`Agent ${agents.length+1}`,model:'claude-sonnet',input:4000,output:800,passthrough:false});
+  renderAgents(); calc();
+}
+function removeAgent(i) { agents.splice(i,1); renderAgents(); calc(); }
+
+function fmt(n) {
+  if (n >= 1e6) return '$'+(n/1e6).toFixed(2)+'M';
+  if (n >= 1e3) return '$'+Math.round(n).toLocaleString();
+  if (n < 0.001) return '$'+n.toFixed(5);
+  return '$'+n.toFixed(3);
+}
+
+function calcAPI(runsPerDay, workingDays) {
+  const cache = document.getElementById('cache-on').checked;
+  const tc = +document.getElementById('tool-calls').value||0;
+  const tt = +document.getElementById('tool-tokens').value||0;
+  let cpr=0, ctx=0, breakdown=[], hasLarge=false, totalTok=0;
+  agents.forEach(a => {
+    const m = MODELS[a.model];
+    const sp = Math.round(a.input*0.25);
+    const totalIn = a.input - sp + ctx + tc*tt + sp;
+    const cached = cache ? sp*0.9 : 0;
+    const cost = ((totalIn-cached)*m.in + a.output*m.out)/1e6;
+    cpr += cost;
+    totalTok += totalIn + a.output;
+    if (a.passthrough) ctx += a.output;
+    if (totalIn > 20000) hasLarge = true;
+    breakdown.push({name:a.name, model:m.label, vendor:m.vendor, cost, tokens:totalIn+a.output});
+  });
+  return { cpr, daily:cpr*runsPerDay, annual:cpr*runsPerDay*workingDays, breakdown, hasLarge, totalTok };
+}
+
+function calcAllModel(key, rpd, wd) {
+  const cache = document.getElementById('cache-on').checked;
+  const tc = +document.getElementById('tool-calls').value||0;
+  const tt = +document.getElementById('tool-tokens').value||0;
+  const m = MODELS[key]; let cpr=0, ctx=0;
+  agents.forEach(a => {
+    const sp = Math.round(a.input*0.25);
+    const totalIn = a.input-sp+ctx+tc*tt+sp;
+    const cached = cache ? sp*0.9 : 0;
+    cpr += ((totalIn-cached)*m.in + a.output*m.out)/1e6;
+    if (a.passthrough) ctx += a.output;
+  });
+  return cpr*rpd*wd;
+}
+
+function calc() {
+  const rpd = +document.getElementById('runs-per-day').value||0;
+  const wd  = +document.getElementById('working-days').value||250;
+  const { cpr, daily, annual, breakdown, hasLarge, totalTok } = calcAPI(rpd, wd);
+
+  document.getElementById('cost-per-run').textContent = fmt(cpr);
+  document.getElementById('cost-daily').textContent   = fmt(daily);
+  document.getElementById('cost-annual').textContent  = fmt(annual);
+  document.getElementById('cost-sub').textContent     = document.getElementById('cache-on').checked ? 'with prompt caching' : 'no caching';
+  document.getElementById('s-low').textContent  = fmt(annual*0.1);
+  document.getElementById('s-base').textContent = fmt(annual);
+  document.getElementById('s-high').textContent = fmt(annual*3);
+  document.getElementById('warn-box').style.display = hasLarge ? 'block' : 'none';
+
+  document.getElementById('breakdown-list').innerHTML = breakdown.map(b =>
+    `<div class="breakdown-row">
+      <span class="breakdown-name">${b.name}<span class="breakdown-model">${b.model}</span></span>
+      <span class="breakdown-val">${fmt(b.cost)}/run · ${(b.tokens/1000).toFixed(1)}k tok</span>
+    </div>`).join('');
+
+  // OSS
+  const size  = document.getElementById('llama-size').value;
+  const host  = document.getElementById('host-model').value;
+  const util  = (+document.getElementById('gpu-util').value||60)/100;
+  const inst  = +document.getElementById('gpu-instances').value||1;
+  const cfg   = LLAMA[size];
+  const HY    = 8760;
+  let gpuHr, label, ppt, notes, annualInfra;
+
+  if (host === 'managed') {
+    gpuHr = null; label = 'Managed inference (per-token)';
+    ppt = cfg.managedPer1M;
+    annualInfra = ppt * (totalTok*rpd*wd/1e6);
+    notes = `Managed inference (Together AI, Fireworks AI, Groq) abstracts GPU management. You pay per token at open-source rates with no cold-start costs, but less control over throughput guarantees.`;
+  } else if (host === 'cloud') {
+    gpuHr = cfg.cloudHr*inst; label = `${cfg.gpus*inst}× ${cfg.gpuType} · cloud`;
+    annualInfra = gpuHr*HY;
+    const effTPM = cfg.tpm*util*inst;
+    ppt = (annualInfra/(effTPM*60*HY))*1e6;
+    notes = `At ${Math.round(util*100)}% utilization, processes ~${(effTPM/1000).toFixed(1)}k tokens/min. Add ~15–20% for networking, storage, and ops overhead on top of compute cost.`;
+  } else {
+    gpuHr = cfg.onpremHr*inst; label = `${cfg.gpus*inst}× ${cfg.gpuType} · on-prem (amortized)`;
+    annualInfra = gpuHr*HY;
+    const effTPM = cfg.tpm*util*inst;
+    ppt = (annualInfra/(effTPM*60*HY))*1e6;
+    notes = `On-premises cost amortizes hardware over 3 years plus power/cooling (~$0.10/GPU/hr). Significant CapEx upfront (~$120K–$400K) but lowest long-term cost at high utilization.`;
+  }
+
+  document.getElementById('oss-gpu-cost').textContent      = gpuHr!==null ? fmt(gpuHr)+'/hr' : 'Per-token';
+  document.getElementById('oss-gpu-label').textContent     = label;
+  document.getElementById('oss-infra-annual').textContent  = fmt(annualInfra);
+  document.getElementById('oss-per-token').textContent     = fmt(ppt);
+  document.getElementById('oss-per-token-sub').textContent = host==='managed' ? 'managed inference rate' : `at ${Math.round(util*100)}% utilization`;
+  document.getElementById('oss-notes').textContent         = notes;
+
+  const ossTotal = Math.max(annualInfra, (ppt/1e6)*(totalTok*rpd*wd));
+
+  // Compare
+  const options = [
+    { label:'Current config (mixed)',  cost:annual,                          tag:'current',  color:'#4f7cff' },
+    { label:'All Gemini 2.5 Flash',    cost:calcAllModel('gemini-flash',rpd,wd), tag:'lowest-api', color:'#22c98a' },
+    { label:'All GPT-4o',              cost:calcAllModel('gpt4o',rpd,wd),     tag:'',         color:'#8a8f9c' },
+    { label:`Llama ${size.toUpperCase()} · ${host}`, cost:ossTotal, tag:'open-source', color:'#f5a623' },
+  ].sort((a,b)=>a.cost-b.cost);
+
+  const maxC = Math.max(...options.map(o=>o.cost));
+  document.getElementById('compare-list').innerHTML = options.map(o => {
+    const pct = Math.max(3, Math.round((o.cost/maxC)*100));
+    const tagClass = o.tag==='lowest-api'||o.tag==='open-source' ? 'tag-green' : o.tag==='current' ? 'tag-blue' : '';
+    const tagLabel = o.tag==='lowest-api' ? 'lowest API' : o.tag==='open-source' ? 'open-source' : o.tag==='current' ? 'your config' : '';
+    return `<div class="compare-item">
+      <div class="compare-top">
+        <span class="compare-name">${o.label}${tagLabel?` <span class="tag ${tagClass}">${tagLabel}</span>`:''}</span>
+        <span class="compare-cost">${fmt(o.cost)}/yr</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${o.color};"></div></div>
+    </div>`;
+  }).join('');
+
+  const costs = options.map(o=>o.cost).sort((a,b)=>a-b);
+  const gap = costs[costs.length-1]-costs[0];
+  document.getElementById('breakeven-note').innerHTML =
+    `At your current volume the gap between cheapest and most expensive strategy is <strong>${fmt(gap)}/year</strong>. Note: open-source costs shown are infrastructure minimums — add 20–30% for MLOps engineering, monitoring, and maintenance overhead.`;
+}
+
+function switchTab(name, el) {
+  ['api','oss','compare'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t===name?'block':'none';
+  });
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+renderAgents();
+calc();
+</script>
+</body>
+</html>
